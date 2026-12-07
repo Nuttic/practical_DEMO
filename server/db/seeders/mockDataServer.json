@@ -1,0 +1,105 @@
+{
+  "categories": [
+    { "name": "Кроссовки" },
+    { "name": "Ботинки" },
+    { "name": "Туфли" },
+    { "name": "Сандалии" }
+  ],
+  "users": [
+    {
+      "login": "client1",
+      "fullName": "Иванов Алексей Сергеевич",
+      "role": "клиент"
+    },
+    {
+      "login": "client2",
+      "fullName": "Смирнова Елена Дмитриевна",
+      "role": "клиент"
+    },
+    {
+      "login": "manager1",
+      "fullName": "Петров Максим Андреевич",
+      "role": "менеджер"
+    },
+    {
+      "login": "admin1",
+      "fullName": "Козлова Ольга Викторовна",
+      "role": "админ"
+    }
+  ],
+  "products": [
+    {
+      "name": "Кроссовки беговые AirRun",
+      "description": "Лёгкие беговые кроссовки с амортизирующей подошвой для города и зала.",
+      "price": 5600,
+      "stock": 12,
+      "image": "/images/airrun.png",
+      "brand": "StepPro",
+      "composition": "Сетка, полиуретан, EVA-подошва",
+      "categoryName": "Кроссовки"
+    },
+    {
+      "name": "Ботинки зимние Nordic Boot",
+      "description": "Утеплённые зимние ботинки с противоскользящим протектором.",
+      "price": 11200,
+      "stock": 3,
+      "image": "/images/nordic_boot.png",
+      "brand": "Ralf Ringer",
+      "composition": "Натуральная кожа, натуральный мех, ТЭП",
+      "categoryName": "Ботинки"
+    },
+    {
+      "name": "Туфли Classic Derby",
+      "description": "Классические дерби для офиса и деловых встреч.",
+      "price": 7600,
+      "stock": 5,
+      "image": null,
+      "brand": "Rieker",
+      "composition": "Натуральная кожа, текстильная подкладка",
+      "categoryName": "Туфли"
+    },
+    {
+      "name": "Кроссовки треккинговые Urban Trail",
+      "description": "Влагозащитные кроссовки для пересечённой местности и походов.",
+      "price": 12800,
+      "stock": 9,
+      "image": "/images/urban_trail.png",
+      "brand": "Salomon",
+      "composition": "Мембрана Gore-Tex, синтетика, резина",
+      "categoryName": "Кроссовки"
+    },
+    {
+      "name": "Сандалии Breeze Comfort",
+      "description": "Летние сандалии с регулируемыми ремешками для длительных прогулок.",
+      "price": 4600,
+      "stock": 2,
+      "image": null,
+      "brand": "Rieker",
+      "composition": "Нубук, анатомическая стелька, полиуретан",
+      "categoryName": "Сандалии"
+    }
+  ],
+  "orders": [
+    {
+      "userLogin": "client1",
+      "productName": "Кроссовки треккинговые Urban Trail",
+      "quantity": 1,
+      "totalPrice": 12800,
+      "status": "completed"
+    },
+    {
+      "userLogin": "client1",
+      "productName": "Сандалии Breeze Comfort",
+      "quantity": 1,
+      "totalPrice": 4600,
+      "status": "completed"
+    },
+    {
+      "userLogin": "client2",
+      "productName": "Кроссовки беговые AirRun",
+      "quantity": 1,
+      "totalPrice": 5600,
+      "status": "new"
+    }
+  ]
+}
