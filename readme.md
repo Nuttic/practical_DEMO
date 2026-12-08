@@ -1,5 +1,7 @@
 # Вариант A (магазин обуви)
 
+# Frontend
+
 ## Компоненты
 
 * `ProductCard.jsx` — карточка товара в каталоге (фото, название, бренд, остаток, цена со скидкой).
@@ -15,5 +17,43 @@
 ```bash
 cd client
 npm install
+npm run dev
+```
+
+
+# Backend
+
+Все махинации с базой были сделаны с помощью sequelize-cli (мне так привычнее)
+```
+shoes_shop/
+ └── server/        
+     ├── db/                <-- Директория базы данных
+     |   ├── config/        <-- Хранится файд конфигурации database.json
+     |   ├── migrations/    <-- Файлы таблиц базы, идут в CУБД
+     |   ├── models/        <-- Файлы таблиц базы для ORM
+     |   ├── seeders/       <-- Моковые данные(отформатированы для удобства, mockDataServer.json), 
+                                скрипт для загрузки данных  в базу
+     ├── routes/            <-- Файлы с API
+     ├── app.js             <-- Запуск сервера
+     ├── .gitignore     
+     ├── .sequelizerc       <-- Файл конфигурации для sequelize
+     └── .env.example 
+```
+
+
+## Запуск
+
+Предварительно активировать файл .env, создать базу данных, накатить миграции и запустить скрипт (seed.js)
+
+```bash
+cd server
+npm install
+npx sequelize db:create
+npx sequelize db:migrate
+node db/seeders/seed.js
+```
+Псоле этого можно запустить сервер
+
+```bash
 npm run dev
 ```
