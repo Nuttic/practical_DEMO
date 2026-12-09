@@ -1,104 +1,152 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { api } from "../services/api"
 
 export default function ProductDetailView({
-  product,
+  productId,
   user,
-  draftItems,
-  setDraftItems,
-  onConfirmOrder,
   onBack,
+  onOrderCreated,
 }) {
-  const variants = product?.variants || []
-  const firstFree = variants.find((v) => v.quantity > 0)
+  const [product, setProduct] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
 
-  const [variantId, setVariantId] = useState(firstFree ? firstFree.id : null)
   const [qty, setQty] = useState(1)
-  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState("")
+  const [successMsg, setSuccessMsg] = useState("")
 
-  if (!product) {
+  useEffect(() => {
+    let active = true
+
+    async function fetchProduct() {
+      if (!productId) {
+        setLoadError("Товар не выбран")
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      setLoadError("")
+      setFormError("")
+      setSuccessMsg("")
+      setQty(1)
+
+      try {
+        const data = await api.getProductById(productId)
+        if (active) {
+          setProduct(data)
+        }
+      } catch (err) {
+        if (active) {
+          setLoadError(err.message || "Не удалось загрузить товар")
+          setProduct(null)
+        }
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchProduct()
+    return () => {
+      active = false
+    }
+  }, [productId])
+
+  if (loading) {
     return (
       <div className="panel">
-        <button type="button" className="btn" onClick={onBack}>← Назад</button>
-        <p>Товар не найден</p>
+        <button type="button" className="btn" onClick={onBack}>
+          ← Назад
+        </button>
+        <p>Загрузка...</p>
       </div>
     )
   }
 
-  const getReservedInDraft = (vId) =>
-    draftItems
-      .filter(
-        (item) =>
-          Number(item.product_id) === Number(product.id) &&
-          Number(item.variant_id) === Number(vId)
-      )
-      .reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+  if (loadError || !product) {
+    return (
+      <div className="panel">
+        <button type="button" className="btn" onClick={onBack}>
+          ← Назад
+        </button>
+        <p className="error-text" role="alert">
+          {loadError || "Товар не найден"}
+        </p>
+      </div>
+    )
+  }
 
-  const getAvailableQty = (variant) =>
-    Math.max(0, Number(variant.quantity || 0) - getReservedInDraft(variant.id))
+  const stock = Number(product.stock ?? 0)
+  const isLowStock = stock <= 3
+  const stockLabel = stock > 5 ? `много (${stock})` : `мало (${stock})`
 
-  const currentVariant = variants.find((v) => Number(v.id) === Number(variantId))
-  const currentAvailable = currentVariant ? getAvailableQty(currentVariant) : 0
+  const categoryName =
+    product.Category?.name ||
+    product.category?.name ||
+    product.categoryName ||
+    product.category_name ||
+    "Без категории"
 
-  const handleAdd = (e) => {
+  const discountPercent = Number(product.discountPercent ?? 0)
+  const oldPrice = Number(product.price ?? product.base_price ?? 0)
+  const currentPrice = Number(
+    product.finalPrice ?? product.discountedPrice ?? oldPrice
+  )
+
+  const imgSrc = product.image ? `/images/${product.image}` : "/picture.png"
+
+  const handleOrderSubmit = async (e) => {
     e.preventDefault()
+    setFormError("")
+    setSuccessMsg("")
+
     const num = Number(qty)
-
-    if (!currentVariant) {
-      setError("Выберите доступный размер")
+    if (!Number.isInteger(num) || num < 1) {
+      setFormError("Введите целое число от 1")
       return
     }
-    if (!Number.isInteger(num) || num <= 0) {
-      setError("Введите целое число больше 0")
+    if (stock <= 0) {
+      setFormError("Товара нет в наличии")
       return
     }
-    if (num > currentAvailable) {
-      setError(`В наличии осталось только ${currentAvailable} шт.`)
+    if (num > stock) {
+      setFormError(`Недостаточно товара на складе (доступно: ${stock} шт.)`)
       return
     }
 
-    setError("")
-    setDraftItems((prev) => {
-      const idx = prev.findIndex(
-        (item) =>
-          Number(item.product_id) === Number(product.id) &&
-          Number(item.variant_id) === Number(currentVariant.id)
-      )
-
-      if (idx !== -1) {
-        return prev.map((item, i) =>
-          i === idx
-            ? { ...item, quantity: Number(item.quantity) + num }
-            : item
-        )
+    setSubmitting(true)
+    try {
+      await api.createOrder({ productId: product.id, quantity: num }, user.id)
+      const nextStock = Math.max(0, stock - num)
+      setProduct((prev) => (prev ? { ...prev, stock: nextStock } : prev))
+      setQty(1)
+      setSuccessMsg(`Заказ оформлен (${num} шт.). Остаток обновлён.`)
+      if (onOrderCreated) {
+        await onOrderCreated()
       }
-
-      return [
-        ...prev,
-        {
-          product_id: product.id,
-          product_name: product.name,
-          manufacturer_name: product.manufacturer_name,
-          variant_id: currentVariant.id,
-          size: currentVariant.size,
-          quantity: num,
-          unit_price: product.discountedPrice,
-        },
-      ]
-    })
-    setQty(1)
+    } catch (err) {
+      setFormError(err.message || "Не удалось оформить заказ")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <div className="panel">
       <div className="page-bar">
-        <h1>{product.manufacturer_name} | {product.name}</h1>
-        <button type="button" className="btn" onClick={onBack}>← Назад</button>
+        <h1>{product.name}</h1>
+        <button type="button" className="btn" onClick={onBack}>
+          ← Назад
+        </button>
       </div>
 
       <div className="detail-grid">
         <img
           className="detail-image"
-          src={product.image || "/picture.png"}
+          src={imgSrc}
           alt={product.name}
           onError={(e) => {
             e.currentTarget.onerror = null
@@ -108,106 +156,81 @@ export default function ProductDetailView({
 
         <div>
           <div className="product-meta">
-            <div><b>Категория:</b> {product.categoryName}</div>
-            <div><b>Остаток:</b> {product.stockLabel} ({product.totalStock} шт.)</div>
-            <div><b>Состав:</b> {product.composition}</div>
-            <div><b>Описание:</b> {product.description}</div>
+            <div>
+              <b>Категория:</b> {categoryName}
+            </div>
+            <div
+              style={
+                isLowStock
+                  ? { color: "var(--danger)", fontWeight: 600 }
+                  : undefined
+              }
+            >
+              <b>Остаток:</b> {stockLabel}
+            </div>
+            {product.description && (
+              <div>
+                <b>Описание:</b> {product.description}
+              </div>
+            )}
           </div>
 
-          <div className="product-price-col" style={{ alignItems: "flex-start", margin: "14px 0" }}>
-            {product.discountPercent > 0 && (
-              <span className="price-old">{product.base_price} ₽</span>
+          <div
+            className="product-price-col"
+            style={{ alignItems: "flex-start", margin: "14px 0" }}
+          >
+            {discountPercent > 0 && (
+              <span className="price-old">{oldPrice} ₽</span>
             )}
-            <span className="price-current">{product.discountedPrice} ₽</span>
-            {product.discountPercent > 0 && (
-              <span className="discount-badge">Скидка -{product.discountPercent}%</span>
+            <span className="price-current">{currentPrice} ₽</span>
+            {discountPercent > 0 && (
+              <span className="discount-badge">Скидка -{discountPercent}%</span>
             )}
           </div>
 
-          <form onSubmit={handleAdd}>
-            <div><b>Выберите размер:</b></div>
-            <div className="size-buttons">
-              {variants.map((v) => {
-                const left = getAvailableQty(v)
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    disabled={left <= 0}
-                    className={Number(v.id) === Number(variantId) ? "size-btn active" : "size-btn"}
-                    onClick={() => {
-                      setVariantId(v.id)
-                      setError("")
-                    }}
-                  >
-                    {v.size} ({left} шт.)
-                  </button>
-                )
-              })}
-            </div>
+          {user ? (
+            <form onSubmit={handleOrderSubmit} noValidate>
+              <label htmlFor="order-qty">
+                <b>Количество:</b>
+              </label>
+              <div style={{ maxWidth: "220px", marginTop: 6 }}>
+                <input
+                  id="order-qty"
+                  type="number"
+                  className="input"
+                  min={1}
+                  max={Math.max(1, stock)}
+                  value={qty}
+                  disabled={submitting || stock <= 0}
+                  onChange={(e) => setQty(e.target.value)}
+                />
+              </div>
 
-            <div style={{ maxWidth: "200px" }}>
-              <input
-                type="number"
-                className="input"
-                min={1}
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-              />
-              {error && <div className="field-hint" style={{ color: "var(--danger)" }}>{error}</div>}
-            </div>
+              {formError && (
+                <p className="error-text" role="alert">
+                  {formError}
+                </p>
+              )}
 
-            <div className="hint-logins">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={!currentVariant || currentAvailable <= 0}
-              >
-                Добавить в черновик
-              </button>
-            </div>
-          </form>
+              {successMsg && <p className="field-hint">{successMsg}</p>}
+
+              <div className="hint-logins" style={{ marginTop: 12 }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={submitting || stock <= 0}
+                >
+                  {submitting ? "Загрузка..." : "Оформить заказ"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p className="field-hint">
+              Войдите в аккаунт, чтобы оформить заказ.
+            </p>
+          )}
         </div>
       </div>
-
-      {draftItems.length > 0 && (
-        <div className="panel" style={{ marginTop: "20px" }}>
-          <h3>Черновик заказа</h3>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Товар</th>
-                <th>Размер</th>
-                <th>Кол-во</th>
-                <th>Сумма</th>
-              </tr>
-            </thead>
-            <tbody>
-              {draftItems.map((item, idx) => (
-                <tr key={idx}>
-                  <td>{item.product_name}</td>
-                  <td>{item.size}</td>
-                  <td>{item.quantity} шт.</td>
-                  <td>{item.quantity * item.unit_price} ₽</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="hint-logins">
-            {user ? (
-              <button type="button" className="btn btn-primary" onClick={onConfirmOrder}>
-                Подтвердить заказ
-              </button>
-            ) : (
-              <span className="field-hint">Войдите в аккаунт, чтобы оформить заказ.</span>
-            )}
-            <button type="button" className="btn btn-danger" onClick={() => setDraftItems([])}>
-              Очистить черновик
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
